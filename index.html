@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OmniTool | Universal Utility Box</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text: #1f2937;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 480px;
+        }
+
+        h1 { text-align: center; color: var(--primary); margin-bottom: 2rem; }
+        .tool-card {
+            background: #fafafa;
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            border: 1px solid #eee;
+        }
+
+        h2 { font-size: 1.1rem; margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 8px; }
+        label { display: block; font-size: 0.75rem; font-weight: bold; margin-bottom: 5px; color: #6b7280; text-transform: uppercase; }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+        
+        .result-box {
+            background: #fff;
+            padding: 12px;
+            border: 1px dashed var(--primary);
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            min-height: 24px;
+        }
+
+        .row { display: flex; gap: 10px; }
+        .row > * { flex: 1; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>OmniTool</h1>
+
+    <div class="tool-card">
+        <h2>💵 Currency (Live Rates)</h2>
+        <div class="row">
+            <div>
+                <label>Amount</label>
+                <input type="number" id="currAmount" value="1" oninput="convertCurrency()">
+            </div>
+            <div>
+                <label>From</label>
+                <select id="currFrom" onchange="convertCurrency()">
+                    <option value="USD" selected>USD</option>
+                    <option value="EUR">EUR</option>
+                    <option value="GBP">GBP</option>
+                    <option value="JPY">JPY</option>
+                    <option value="CAD">CAD</option>
+                </select>
+            </div>
+        </div>
+        <label>To</label>
+        <select id="currTo" onchange="convertCurrency()">
+            <option value="EUR" selected>EUR</option>
+            <option value="USD">USD</option>
+            <option value="GBP">GBP</option>
+            <option value="JPY">JPY</option>
+            <option value="INR">INR</option>
+        </select>
+        <div class="result-box" id="currResult">Loading rates...</div>
+    </div>
+
+    <div class="tool-card">
+        <h2>📏 Unit Converter</h2>
+        <select id="unitCat" onchange="initUnits()">
+            <option value="length">Length</option>
+            <option value="weight">Weight</option>
+            <option value="temp">Temperature</option>
+        </select>
+        <div class="row">
+            <input type="number" id="unitInput" placeholder="Value" oninput="runUnitConvert()">
+            <select id="unitFrom" onchange="runUnitConvert()"></select>
+        </div>
+        <div class="row">
+            <div class="result-box" id="unitOutput" style="flex:1; margin-bottom:12px;">0</div>
+            <select id="unitTo" onchange="runUnitConvert()"></select>
+        </div>
+    </div>
+
+    <div class="tool-card">
+        <h2>🔐 Password Generator</h2>
+        <input type="range" id="passLen" min="8" max="30" value="14" oninput="document.getElementById('pLabel').innerText = this.value">
+        <label>Length: <span id="pLabel">14</span></label>
+        <button onclick="genPass()">Generate & Copy</button>
+        <div class="result-box" id="passBox" style="font-family: monospace; color: var(--primary);">********</div>
+    </div>
+</div>
+
+<script>
+    // --- CURRENCY LOGIC ---
+    let cachedRates = null;
+    async function fetchRates() {
+        try {
+            const res = await fetch('https://open.er-api.com/v6/latest/USD');
+            const data = await res.json();
+            cachedRates = data.rates;
+            convertCurrency();
+        } catch (e) {
+            document.getElementById('currResult').innerText = "Offline";
+        }
+    }
+
+    function convertCurrency() {
+        if (!cachedRates) return;
+        const amt = document.getElementById('currAmount').value;
+        const from = document.getElementById('currFrom').value;
+        const to = document.getElementById('currTo').value;
+        
+        const result = (amt / cachedRates[from]) * cachedRates[to];
+        document.getElementById('currResult').innerText = `${amt} ${from} = ${result.toFixed(2)} ${to}`;
+    }
+
+    // --- UNIT LOGIC ---
+    const unitData = {
+        length: { m: 1, km: 1000, mi: 1609.34, ft: 0.3048 },
+        weight: { g: 1, kg: 1000, lb: 453.59, oz: 28.34 },
+        temp: 'special'
+    };
+
+    function initUnits() {
+        const cat = document.getElementById('unitCat').value;
+        const f = document.getElementById('unitFrom');
+        const t = document.getElementById('unitTo');
+        f.innerHTML = t.innerHTML = '';
+        const keys = cat === 'temp' ? ['Celsius', 'Fahrenheit', 'Kelvin'] : Object.keys(unitData[cat]);
+        keys.forEach(k => {
+            f.add(new Option(k.toUpperCase(), k));
+            t.add(new Option(k.toUpperCase(), k));
+        });
+        t.selectedIndex = 1;
+        runUnitConvert();
+    }
+
+    function runUnitConvert() {
+        const cat = document.getElementById('unitCat').value;
+        const val = parseFloat(document.getElementById('unitInput').value) || 0;
+        const from = document.getElementById('unitFrom').value;
+        const to = document.getElementById('unitTo').value;
+        let res;
+
+        if (cat === 'temp') {
+            let c = (from === 'Celsius') ? val : (from === 'Fahrenheit' ? (val-32)*5/9 : val-273.15);
+            res = (to === 'Celsius') ? c : (to === 'Fahrenheit' ? (c*9/5)+32 : c+273.15);
+        } else {
+            res = (val * unitData[cat][from]) / unitData[cat][to];
+        }
+        document.getElementById('unitOutput').innerText = res.toFixed(2);
+    }
+
+    // --- PASSWORD LOGIC ---
+    function genPass() {
+        const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
+        let p = "";
+        for(let i=0; i<document.getElementById('passLen').value; i++) {
+            p += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        document.getElementById('passBox').innerText = p;
+        navigator.clipboard.writeText(p);
+    }
+
+    fetchRates();
+    initUnits();
+</script>
+
+</body>
+</html>
